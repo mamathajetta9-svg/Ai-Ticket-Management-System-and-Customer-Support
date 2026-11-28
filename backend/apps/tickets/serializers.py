@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from .models import Complaint, Ticket
 
+from apps.ai_classifier.models import ComplaintAIPrediction
+
 
 class ComplaintSerializer(serializers.ModelSerializer):
     customer_username = serializers.CharField(
@@ -48,6 +50,7 @@ class TicketSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "ticket_number",
+            "category",
             "complaint_id",
             "complaint_subject",
             "complaint_description",
@@ -58,25 +61,67 @@ class TicketSerializer(serializers.ModelSerializer):
             "resolution_notes",
             "created_at",
             "updated_at",
+        
         ]
         read_only_fields = fields
 
 
+
+
+
+
+
 class AgentTicketCreateSerializer(serializers.ModelSerializer):
+
     complaint = serializers.PrimaryKeyRelatedField(
         queryset=Complaint.objects.all()
     )
 
     class Meta:
         model = Ticket
-        fields = ["complaint", "priority"]
+        fields = ["complaint", "category", "priority"]
+        read_only_fields = ["category", "priority"]
 
-    def validate_complaint(self, complaint):
+    def validate(self, attrs):
+        complaint = attrs["complaint"]
+
         if Ticket.objects.filter(complaint=complaint).exists():
-            raise serializers.ValidationError(
-                "A ticket has already been created for this complaint."
+            raise serializers.ValidationError({
+                "complaint": (
+                    "A ticket has already been created for this complaint."
+                )
+            })
+
+        prediction = (
+            ComplaintAIPrediction.objects
+            .filter(
+                complaint=complaint,
+                is_accepted__isnull=False,
             )
-        return complaint
+            .order_by("-created_at")
+            .first()
+        )
+
+        if prediction is None:
+            raise serializers.ValidationError({
+                "complaint": (
+                    "The AI prediction must be reviewed before creating a ticket."
+                )
+            })
+
+        if not prediction.reviewed_category or not prediction.reviewed_priority:
+            raise serializers.ValidationError({
+                "complaint": (
+                    "The reviewed category and priority are missing."
+                )
+            })
+
+        attrs["category"] = prediction.reviewed_category
+        attrs["priority"] = prediction.reviewed_priority
+
+        return attrs
+
+
 
 
 class TicketStatusUpdateSerializer(serializers.ModelSerializer):
