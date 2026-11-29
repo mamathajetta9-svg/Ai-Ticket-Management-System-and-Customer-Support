@@ -8,6 +8,12 @@ from rest_framework.permissions import IsAuthenticated
 from .models import FAQ
 from .serializers import FAQSerializer
 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .services import answer_faq_question, FAQAIError
+
 
 class FAQListView(generics.ListAPIView):
     """
@@ -64,3 +70,47 @@ class FAQAdminDetailView(generics.RetrieveUpdateDestroyAPIView):
             )
 
         return super().get_object()
+class FAQAskView(APIView):
+    """
+    Allow authenticated users to ask questions
+    using AI-powered FAQ assistance.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        question = request.data.get("question", "")
+
+        if not isinstance(question, str) or not question.strip():
+            return Response(
+                {
+                    "detail": "Please provide a question."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(question.strip()) > 1000:
+            return Response(
+                {
+                    "detail": "Question must not exceed 1000 characters."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = answer_faq_question(
+                question.strip()
+            )
+
+            return Response(
+                result,
+                status=status.HTTP_200_OK,
+            )
+
+        except FAQAIError as exc:
+            return Response(
+                {
+                    "detail": str(exc)
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
