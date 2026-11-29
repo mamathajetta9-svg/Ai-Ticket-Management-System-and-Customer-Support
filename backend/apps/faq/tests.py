@@ -5,6 +5,10 @@ from rest_framework.test import APITestCase
 
 from .models import FAQ
 
+from unittest.mock import patch
+
+from .services import FAQAIError
+
 
 User = get_user_model()
 
@@ -148,3 +152,117 @@ class FAQAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
+
+
+
+
+
+class FAQAIAssistanceTests(APITestCase):
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="ai_faq_customer",
+            email="ai_faq_customer@example.com",
+            password="TestPass123!",
+            role="CUSTOMER",
+        )
+
+        FAQ.objects.create(
+            question="How can I reset my password?",
+            answer="Click Forgot Password on the login page.",
+            category="ACCOUNT_ACCESS",
+            is_active=True,
+        )
+
+    @patch("apps.faq.views.answer_faq_question")
+    def test_customer_can_ask_ai_faq_question(
+        self,
+        mock_answer,
+    ):
+        self.client.force_authenticate(
+            user=self.customer
+        )
+
+        mock_answer.return_value = {
+            "answer": "Click Forgot Password on the login page.",
+            "answered": True,
+        }
+
+        response = self.client.post(
+            "/api/faq/ask/",
+            {
+                "question": "How can I reset my password?",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.assertTrue(
+            response.data["answered"]
+        )
+
+        mock_answer.assert_called_once_with(
+            "How can I reset my password?"
+        )
+
+    def test_empty_question_returns_400(self):
+        self.client.force_authenticate(
+            user=self.customer
+        )
+
+        response = self.client.post(
+            "/api/faq/ask/",
+            {
+                "question": "",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    @patch("apps.faq.views.answer_faq_question")
+    def test_ai_service_failure_returns_503(
+        self,
+        mock_answer,
+    ):
+        self.client.force_authenticate(
+            user=self.customer
+        )
+
+        mock_answer.side_effect = FAQAIError(
+            "AI FAQ assistance failed."
+        )
+
+        response = self.client.post(
+            "/api/faq/ask/",
+            {
+                "question": "How can I reset my password?",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    def test_unauthenticated_user_cannot_ask_ai_faq(self):
+        response = self.client.post(
+            "/api/faq/ask/",
+            {
+                "question": "How can I reset my password?",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
