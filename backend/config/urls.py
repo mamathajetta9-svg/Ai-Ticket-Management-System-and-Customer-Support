@@ -23,4 +23,5 @@ urlpatterns = [
         path('api/accounts/', include('apps.accounts.urls')),
             path("api/tickets/", include("apps.tickets.urls")),
             path("api/ai/", include("apps.ai_classifier.urls")),
+            path("api/faq/", include("apps.faq.urls")),
 ]
