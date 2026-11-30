@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.tickets",
     "apps.ai_classifier",
     "apps.faq",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

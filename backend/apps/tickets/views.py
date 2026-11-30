@@ -4,7 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from apps.notifications.services import notify_ticket_created
 from .models import Complaint, Ticket
 from .serializers import (
     ComplaintSerializer,
@@ -75,12 +75,12 @@ class TicketListCreateView(APIView):
         serializer = AgentTicketCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         ticket = serializer.save(created_by_agent=request.user)
+        notify_ticket_created(ticket)
 
         return Response(
             TicketSerializer(ticket).data,
             status=status.HTTP_201_CREATED,
         )
-
 
 class TicketStatusUpdateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -107,10 +107,17 @@ class TicketStatusUpdateView(APIView):
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+
+        old_status = ticket.status
         serializer.save()
 
-        return Response(TicketSerializer(ticket).data)
+        if ticket.status != old_status:
+            from apps.notifications.services import (
+                notify_ticket_status_updated,
+            )
+            notify_ticket_status_updated(ticket)
 
+        return Response(TicketSerializer(ticket).data)
 
 class TrackTicketView(APIView):
     permission_classes = [IsAuthenticated]
