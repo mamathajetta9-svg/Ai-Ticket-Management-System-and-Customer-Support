@@ -15,4 +15,5 @@ urlpatterns = [
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/attachments/", include("apps.attachments.urls")),
     path("api/feedback/", include("apps.feedback.urls")),
+    path("api/admin/analytics/", include("apps.analytics.urls")),
 ]
