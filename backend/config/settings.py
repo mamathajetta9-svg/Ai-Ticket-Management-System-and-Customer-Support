@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.attachments",
     "apps.feedback",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [
