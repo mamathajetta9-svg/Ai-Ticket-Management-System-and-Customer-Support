@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.ai_classifier",
     "apps.faq",
     "apps.notifications",
+    "apps.attachments",
 ]
 
 MIDDLEWARE = [
