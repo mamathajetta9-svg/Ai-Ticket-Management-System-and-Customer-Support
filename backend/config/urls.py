@@ -13,4 +13,5 @@ urlpatterns = [
     path("api/ai/", include("apps.ai_classifier.urls")),
     path("api/faq/", include("apps.faq.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
+    path("api/attachments/", include("apps.attachments.urls")),
 ]
