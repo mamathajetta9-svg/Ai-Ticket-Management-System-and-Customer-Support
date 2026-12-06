@@ -1,3 +1,4 @@
+
 import uuid
 
 from django.conf import settings
@@ -19,7 +20,6 @@ class Complaint(models.Model):
 
     def __str__(self):
         return f"Complaint #{self.id} - {self.subject}"
-
 
 
 class Ticket(models.Model):
@@ -111,3 +111,29 @@ class Ticket(models.Model):
 
     def __str__(self):
         return self.ticket_number
+
+
+class TicketMessage(models.Model):
+    """A message exchanged between a ticket's customer and agent."""
+
+    ticket = models.ForeignKey(
+        Ticket,
+        on_delete=models.CASCADE,
+        related_name="messages",
+    )
+
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ticket_messages",
+    )
+
+    message = models.TextField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Message on {self.ticket.ticket_number}"

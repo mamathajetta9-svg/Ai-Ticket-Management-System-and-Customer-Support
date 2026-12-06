@@ -103,28 +103,3 @@ class ComplaintAIPrediction(models.Model):
             f"AI prediction for Complaint #{self.complaint_id} "
             f"- {self.predicted_category}"
         )
-
-
-
-    def validate(self, attrs):
-        prediction = self.instance
-
-        if attrs["is_accepted"]:
-            # Accepting means keeping the AI's original suggestions.
-            if "reviewed_category" in attrs or "reviewed_priority" in attrs:
-                raise serializers.ValidationError(
-                    "When accepting a prediction, do not submit corrected values."
-                )
-        else:
-            # Rejecting requires the agent to provide corrected values.
-            if not attrs.get("reviewed_category"):
-                raise serializers.ValidationError(
-                    {"reviewed_category": "Required when rejecting an AI prediction."}
-                )
-
-            if not attrs.get("reviewed_priority"):
-                raise serializers.ValidationError(
-                    {"reviewed_priority": "Required when rejecting an AI prediction."}
-                )
-
-        return attrs

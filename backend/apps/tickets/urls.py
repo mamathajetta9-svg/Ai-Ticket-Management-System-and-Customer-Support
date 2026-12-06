@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from .views import (
@@ -5,6 +6,7 @@ from .views import (
     TicketListCreateView,
     TicketStatusUpdateView,
     TrackTicketView,
+    TicketMessageListCreateView,
 )
 
 urlpatterns = [
@@ -27,5 +29,10 @@ urlpatterns = [
         "track/<str:ticket_number>/",
         TrackTicketView.as_view(),
         name="ticket-track",
+    ),
+    path(
+        "<str:ticket_number>/messages/",
+        TicketMessageListCreateView.as_view(),
+        name="ticket-messages",
     ),
 ]
