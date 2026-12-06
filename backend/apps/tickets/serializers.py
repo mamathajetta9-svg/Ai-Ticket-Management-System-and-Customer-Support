@@ -1,6 +1,7 @@
+
 from rest_framework import serializers
 
-from .models import Complaint, Ticket
+from .models import Complaint, Ticket, TicketMessage
 
 from apps.ai_classifier.models import ComplaintAIPrediction
 
@@ -61,14 +62,8 @@ class TicketSerializer(serializers.ModelSerializer):
             "resolution_notes",
             "created_at",
             "updated_at",
-        
         ]
         read_only_fields = fields
-
-
-
-
-
 
 
 class AgentTicketCreateSerializer(serializers.ModelSerializer):
@@ -122,21 +117,19 @@ class AgentTicketCreateSerializer(serializers.ModelSerializer):
         return attrs
 
 
-
-
 class TicketStatusUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = ["status", "resolution_notes"]
 
     def validate(self, attrs):
-        status = attrs.get("status", self.instance.status)
+        status_value = attrs.get("status", self.instance.status)
         notes = attrs.get(
             "resolution_notes",
             self.instance.resolution_notes,
         )
 
-        if status == Ticket.Status.RESOLVED and not notes.strip():
+        if status_value == Ticket.Status.RESOLVED and not notes.strip():
             raise serializers.ValidationError({
                 "resolution_notes": (
                     "Please provide resolution notes before resolving."
@@ -144,3 +137,36 @@ class TicketStatusUpdateSerializer(serializers.ModelSerializer):
             })
 
         return attrs
+
+
+class TicketMessageSerializer(serializers.ModelSerializer):
+    sender_username = serializers.CharField(
+        source="sender.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = TicketMessage
+        fields = [
+            "id",
+            "ticket",
+            "sender",
+            "sender_username",
+            "message",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "ticket",
+            "sender",
+            "sender_username",
+            "created_at",
+        ]
+
+    def validate_message(self, value):
+        if not value.strip():
+            raise serializers.ValidationError(
+                "Message cannot be empty."
+            )
+
+        return value

@@ -1,0 +1,43 @@
+
+const API_BASE_URL = 'http://127.0.0.1:8000/api/accounts'
+
+export async function loginUser(username, password) {
+  const response = await fetch(`${API_BASE_URL}/login/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      username,
+      password,
+    }),
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || data.non_field_errors?.[0] || 'Login failed'
+    )
+  }
+
+  return data
+}
+
+export async function getMyProfile(accessToken) {
+  const response = await fetch(`${API_BASE_URL}/profile/`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Unable to retrieve user profile')
+  }
+
+  return data
+}

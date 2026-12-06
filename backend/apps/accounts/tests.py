@@ -207,15 +207,13 @@ class AccountAuthenticationTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-def test_logout_blacklists_only_own_refresh_token(self):
+    def test_logout_blacklists_only_own_refresh_token(self):
         other = User.objects.create_user(
             username="other_customer",
             email="other@example.com",
             password=self.password,
         )
-
         other_refresh = RefreshToken.for_user(other)
-
         self.authenticate_as(self.customer)
 
         response = self.client.post(
@@ -223,14 +221,10 @@ def test_logout_blacklists_only_own_refresh_token(self):
             {"refresh": str(other_refresh)},
             format="json",
         )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_401_UNAUTHORIZED,
-        )
-def test_logout_blacklists_own_refresh_token(self):
+    def test_logout_blacklists_own_refresh_token(self):
         refresh = RefreshToken.for_user(self.customer)
-
         self.authenticate_as(self.customer)
 
         response = self.client.post(
@@ -238,30 +232,18 @@ def test_logout_blacklists_own_refresh_token(self):
             {"refresh": str(refresh)},
             format="json",
         )
+        self.assertEqual(response.status_code, status.HTTP_205_RESET_CONTENT)
 
-        # Debug output: shows why logout succeeded or failed.
-        print("LOGOUT RESPONSE:", response.status_code, response.data)
-
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_205_RESET_CONTENT,
-        )
-
-        # Confirm that the same refresh token can no longer be used.
         refresh_response = self.client.post(
             "/api/accounts/token/refresh/",
             {"refresh": str(refresh)},
             format="json",
         )
+        self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        self.assertEqual(
-            refresh_response.status_code,
-            status.HTTP_401_UNAUTHORIZED,
-        )
-
-@override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
-@patch("apps.accounts.serializers.verify_google_id_token")
-def test_google_login_creates_customer_and_returns_jwt(self, verify_token):
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    @patch("apps.accounts.serializers.verify_google_id_token")
+    def test_google_login_creates_customer_and_returns_jwt(self, verify_token):
         verify_token.return_value = {
             "sub": "google-sub-123",
             "email": "newcustomer@example.com",
@@ -279,9 +261,9 @@ def test_google_login_creates_customer_and_returns_jwt(self, verify_token):
         self.assertEqual(user.google_id, "google-sub-123")
         self.assertEqual(AccessToken(response.data["access"])["role"], "CUSTOMER")
 
-@override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
-@patch("apps.accounts.serializers.verify_google_id_token")
-def test_google_login_links_existing_verified_email(self, verify_token):
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    @patch("apps.accounts.serializers.verify_google_id_token")
+    def test_google_login_links_existing_verified_email(self, verify_token):
         verify_token.return_value = {
             "sub": "google-sub-existing",
             "email": self.customer.email,
@@ -297,9 +279,9 @@ def test_google_login_links_existing_verified_email(self, verify_token):
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.google_id, "google-sub-existing")
 
-@override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
-@patch("apps.accounts.serializers.verify_google_id_token")
-def test_google_login_does_not_auto_link_privileged_account(self, verify_token):
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    @patch("apps.accounts.serializers.verify_google_id_token")
+    def test_google_login_does_not_auto_link_privileged_account(self, verify_token):
         admin = User.objects.create_user(
             username="unlinked_admin",
             email="unlinked-admin@example.com",
@@ -321,9 +303,9 @@ def test_google_login_does_not_auto_link_privileged_account(self, verify_token):
         admin.refresh_from_db()
         self.assertIsNone(admin.google_id)
 
-@override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
-@patch("apps.accounts.serializers.verify_google_id_token")
-def test_google_login_rejects_unverified_email(self, verify_token):
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    @patch("apps.accounts.serializers.verify_google_id_token")
+    def test_google_login_rejects_unverified_email(self, verify_token):
         verify_token.return_value = {
             "sub": "google-sub-123",
             "email": "unverified@example.com",
@@ -337,9 +319,9 @@ def test_google_login_rejects_unverified_email(self, verify_token):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-@override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
-@patch("apps.accounts.serializers.verify_google_id_token")
-def test_google_login_rejects_invalid_issuer(self, verify_token):
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    @patch("apps.accounts.serializers.verify_google_id_token")
+    def test_google_login_rejects_invalid_issuer(self, verify_token):
         verify_token.return_value = {
             "sub": "google-sub-123",
             "email": "person@example.com",
@@ -353,7 +335,7 @@ def test_google_login_rejects_invalid_issuer(self, verify_token):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-def test_google_registration_does_not_grant_privileged_role(self):
+    def test_google_registration_does_not_grant_privileged_role(self):
         with patch("apps.accounts.serializers.verify_google_id_token") as verify:
             verify.return_value = {
                 "sub": "google-customer",
@@ -367,6 +349,102 @@ def test_google_registration_does_not_grant_privileged_role(self):
                     {"id_token": "valid-token"},
                     format="json",
                 )
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
         created = User.objects.get(email="google@example.com")
         self.assertEqual(created.role, User.Role.CUSTOMER)
+
+    def test_admin_can_list_customers(self):
+        admin = User.objects.create_user(
+            username="list_admin",
+            email="listadmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        self.authenticate_as(admin)
+
+        response = self.client.get("/api/accounts/customers/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["username"], "customer_one")
+        def test_admin_can_list_agents(self):
+          admin = User.objects.create_user(
+            username="agent_list_admin",
+            email="agentlistadmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        User.objects.create_user(
+            username="agent_to_list",
+            email="agenttolist@example.com",
+            password=self.password,
+            role=User.Role.AGENT,
+        )
+        self.authenticate_as(admin)
+
+        response = self.client.get("/api/accounts/agents/list/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["username"], "agent_to_list")
+
+    def test_customer_cannot_list_all_customers(self):
+        self.authenticate_as(self.customer)
+
+        response = self.client.get("/api/accounts/customers/")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_deactivate_customer(self):
+        admin = User.objects.create_user(
+            username="status_admin",
+            email="statusadmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        self.authenticate_as(admin)
+
+        response = self.client.patch(
+            f"/api/accounts/users/{self.customer.id}/status/",
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.customer.refresh_from_db()
+        self.assertFalse(self.customer.is_active)
+
+    def test_admin_can_activate_customer(self):
+        self.customer.is_active = False
+        self.customer.save(update_fields=["is_active"])
+
+        admin = User.objects.create_user(
+            username="activate_admin",
+            email="activateadmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        self.authenticate_as(admin)
+
+        response = self.client.patch(
+            f"/api/accounts/users/{self.customer.id}/status/",
+            {"is_active": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.customer.refresh_from_db()
+        self.assertTrue(self.customer.is_active)
+
+    def test_customer_cannot_change_user_status(self):
+        self.authenticate_as(self.customer)
+
+        response = self.client.patch(
+            f"/api/accounts/users/{self.customer.id}/status/",
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

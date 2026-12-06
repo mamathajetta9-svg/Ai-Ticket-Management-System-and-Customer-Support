@@ -1,6 +1,10 @@
+
 from django.urls import path
 
 from .views import (
+    AdminAgentListView,
+    AdminCustomerListView,
+    AdminUserStatusUpdateView,
     AgentCreateView,
     CustomLoginView,
     CustomTokenRefreshView,
@@ -19,5 +23,8 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     path('password/change/', PasswordChangeView.as_view(), name='password_change'),
     path('agents/', AgentCreateView.as_view(), name='agent_create'),
+    path('customers/', AdminCustomerListView.as_view(), name='admin_customer_list'),
+    path('agents/list/', AdminAgentListView.as_view(), name='admin_agent_list'),
+    path('users/<int:user_id>/status/', AdminUserStatusUpdateView.as_view(), name='admin_user_status'),
     path('profile/', MyProfileView.as_view(), name='my_profile'),
 ]

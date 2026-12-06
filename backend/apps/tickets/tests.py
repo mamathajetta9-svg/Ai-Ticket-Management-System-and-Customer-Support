@@ -1,6 +1,3 @@
-from django.test import TestCase
-
-# Create your tests here.
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -8,7 +5,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.tickets.models import Complaint, Ticket
+from apps.tickets.models import Complaint, Ticket, TicketMessage
 from apps.ai_classifier.models import ComplaintAIPrediction
 
 
@@ -215,3 +212,144 @@ class TicketWorkflowTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TicketMessagingTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="message_customer",
+            email="message_customer@example.com",
+            password="TestPassword123!",
+            role="CUSTOMER",
+        )
+
+        self.other_customer = User.objects.create_user(
+            username="other_message_customer",
+            email="other_message_customer@example.com",
+            password="TestPassword123!",
+            role="CUSTOMER",
+        )
+
+        self.agent = User.objects.create_user(
+            username="message_agent",
+            email="message_agent@example.com",
+            password="TestPassword123!",
+            role="AGENT",
+        )
+
+        self.other_agent = User.objects.create_user(
+            username="other_message_agent",
+            email="other_message_agent@example.com",
+            password="TestPassword123!",
+            role="AGENT",
+        )
+
+        complaint = Complaint.objects.create(
+            customer=self.customer,
+            subject="Login issue",
+            description="I cannot access my account.",
+        )
+
+        self.ticket = Ticket.objects.create(
+            complaint=complaint,
+            created_by_agent=self.agent,
+            category="ACCOUNT_ACCESS",
+            priority="HIGH",
+        )
+
+        self.message_url = (
+            f"/api/tickets/{self.ticket.ticket_number}/messages/"
+        )
+
+    def test_customer_can_send_ticket_message(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.post(
+            self.message_url,
+            {"message": "I still cannot access my account."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.data["message"],
+            "I still cannot access my account.",
+        )
+        self.assertEqual(
+            response.data["sender_username"],
+            self.customer.username,
+        )
+        self.assertEqual(TicketMessage.objects.count(), 1)
+
+    def test_agent_can_reply_to_ticket_message(self):
+        self.client.force_authenticate(user=self.agent)
+
+        response = self.client.post(
+            self.message_url,
+            {"message": "We are investigating your issue."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.data["sender_username"],
+            self.agent.username,
+        )
+
+    def test_customer_can_view_conversation_history(self):
+        TicketMessage.objects.create(
+            ticket=self.ticket,
+            sender=self.customer,
+            message="Please help me.",
+        )
+
+        TicketMessage.objects.create(
+            ticket=self.ticket,
+            sender=self.agent,
+            message="We will help you.",
+        )
+
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.get(self.message_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+        self.assertEqual(
+            response.data[0]["message"],
+            "Please help me.",
+        )
+        self.assertEqual(
+            response.data[1]["message"],
+            "We will help you.",
+        )
+
+    def test_other_customer_cannot_access_conversation(self):
+        self.client.force_authenticate(user=self.other_customer)
+
+        response = self.client.get(self.message_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_other_agent_cannot_send_message(self):
+        self.client.force_authenticate(user=self.other_agent)
+
+        response = self.client.post(
+            self.message_url,
+            {"message": "Unauthorized message."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_empty_message_is_rejected(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.post(
+            self.message_url,
+            {"message": "   "},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(TicketMessage.objects.count(), 0)
