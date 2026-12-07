@@ -67,7 +67,6 @@ class TicketWorkflowTests(APITestCase):
 
     def create_ticket_for_complaint(self, complaint):
         self.create_reviewed_prediction(complaint)
-
         self.client.force_authenticate(user=self.agent)
 
         return self.client.post(
@@ -179,7 +178,6 @@ class TicketWorkflowTests(APITestCase):
         )
 
         ticket_number = ticket_response.data["ticket_number"]
-
         self.client.force_authenticate(user=self.customer)
 
         response = self.client.get(
@@ -212,6 +210,193 @@ class TicketWorkflowTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_customer_can_only_list_own_complaints(self):
+        Complaint.objects.create(
+            customer=self.other_customer,
+            subject="Other complaint",
+            description="Another customer's complaint.",
+        )
+
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.get("/api/tickets/complaints/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            response.data[0]["subject"],
+            self.complaint.subject,
+        )
+
+    def test_agent_can_list_all_complaints(self):
+        Complaint.objects.create(
+            customer=self.other_customer,
+            subject="Other complaint",
+            description="Another complaint.",
+        )
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.get("/api/tickets/complaints/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+
+    def test_customer_can_only_list_own_tickets(self):
+        self.create_ticket_for_complaint(self.complaint)
+
+        other_complaint = Complaint.objects.create(
+            customer=self.other_customer,
+            subject="Other ticket complaint",
+            description="Another customer's issue.",
+        )
+
+        Ticket.objects.create(
+            complaint=other_complaint,
+            created_by_agent=self.agent,
+            category="GENERAL",
+            priority="LOW",
+        )
+
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.get("/api/tickets/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            response.data[0]["customer_username"],
+            self.customer.username,
+        )
+
+    def test_agent_can_only_list_tickets_they_created(self):
+        self.create_ticket_for_complaint(self.complaint)
+
+        other_complaint = Complaint.objects.create(
+            customer=self.other_customer,
+            subject="Other agent ticket",
+            description="Created by another agent.",
+        )
+
+        Ticket.objects.create(
+            complaint=other_complaint,
+            created_by_agent=self.other_agent,
+            category="GENERAL",
+            priority="LOW",
+        )
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.get("/api/tickets/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            response.data[0]["agent_username"],
+            self.agent.username,
+        )
+
+    def test_admin_can_list_all_tickets(self):
+        self.create_ticket_for_complaint(self.complaint)
+
+        other_complaint = Complaint.objects.create(
+            customer=self.other_customer,
+            subject="Another ticket",
+            description="Another customer's issue.",
+        )
+
+        Ticket.objects.create(
+            complaint=other_complaint,
+            created_by_agent=self.other_agent,
+            category="GENERAL",
+            priority="LOW",
+        )
+
+        admin = User.objects.create_user(
+            username="ticket_admin",
+            email="ticket_admin@example.com",
+            password="TestPassword123!",
+            role="ADMIN",
+        )
+
+        self.client.force_authenticate(user=admin)
+        response = self.client.get("/api/tickets/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+
+    def test_creating_agent_can_update_ticket_status(self):
+        self.create_ticket_for_complaint(self.complaint)
+        ticket = Ticket.objects.get(complaint=self.complaint)
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.ticket_number}/status/",
+            {"status": "IN_PROGRESS"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, "IN_PROGRESS")
+
+    def test_another_agent_cannot_update_ticket_status(self):
+        self.create_ticket_for_complaint(self.complaint)
+        ticket = Ticket.objects.get(complaint=self.complaint)
+
+        self.client.force_authenticate(user=self.other_agent)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.ticket_number}/status/",
+            {"status": "IN_PROGRESS"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_customer_cannot_update_ticket_status(self):
+        self.create_ticket_for_complaint(self.complaint)
+        ticket = Ticket.objects.get(complaint=self.complaint)
+
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.ticket_number}/status/",
+            {"status": "CLOSED"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_resolving_ticket_requires_resolution_notes(self):
+        self.create_ticket_for_complaint(self.complaint)
+        ticket = Ticket.objects.get(complaint=self.complaint)
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.ticket_number}/status/",
+            {"status": "RESOLVED"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_ticket_can_be_resolved_with_resolution_notes(self):
+        self.create_ticket_for_complaint(self.complaint)
+        ticket = Ticket.objects.get(complaint=self.complaint)
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.ticket_number}/status/",
+            {
+                "status": "RESOLVED",
+                "resolution_notes": "The account access issue was fixed.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, "RESOLVED")
+        self.assertEqual(
+            ticket.resolution_notes,
+            "The account access issue was fixed.",
+        )
 
 
 class TicketMessagingTests(APITestCase):
@@ -310,7 +495,6 @@ class TicketMessagingTests(APITestCase):
         )
 
         self.client.force_authenticate(user=self.customer)
-
         response = self.client.get(self.message_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
