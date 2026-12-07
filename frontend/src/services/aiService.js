@@ -44,3 +44,24 @@ export async function reviewAIPrediction(predictionId, reviewData) {
 
   return data
 }
+
+
+export async function generateSuggestedReply(ticketNumber) {
+  const response = await fetch(
+    `${API_BASE_URL}/suggested-reply/${encodeURIComponent(ticketNumber)}/`,
+    {
+      method: 'POST',
+      headers: getHeaders(),
+    }
+  )
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || data.detail || 'Unable to generate suggested reply.'
+    )
+  }
+
+  return data
+}
