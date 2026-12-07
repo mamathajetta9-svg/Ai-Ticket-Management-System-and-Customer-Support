@@ -18,6 +18,11 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from .models import ComplaintAIPrediction
+from apps.tickets.models import Ticket
+from .suggested_reply_service import (
+    generate_suggested_reply,
+    SuggestedReplyError,
+)
 
 
 class ComplaintClassificationView(APIView):
@@ -57,7 +62,7 @@ class ComplaintClassificationView(APIView):
         )
 
 
-    
+
 class ComplaintAIReviewView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -119,3 +124,44 @@ class ComplaintAIReviewView(APIView):
             status=status.HTTP_200_OK,
         )
 
+class SuggestedReplyView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ticket_number):
+        # Only agents can generate suggested replies.
+        if request.user.role != "AGENT":
+            raise PermissionDenied(
+                "Only agents can generate suggested replies."
+            )
+
+        ticket = get_object_or_404(
+            Ticket.objects.select_related(
+                "complaint",
+                "created_by_agent",
+            ),
+            ticket_number=ticket_number,
+        )
+
+        # Agents can access only tickets they created.
+        if ticket.created_by_agent_id != request.user.id:
+            raise PermissionDenied(
+                "You can only generate replies for tickets you created."
+            )
+
+        try:
+            suggested_reply = generate_suggested_reply(ticket)
+
+        except SuggestedReplyError as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(
+            {
+                "message": "Suggested reply generated successfully.",
+                "ticket_number": ticket.ticket_number,
+                "suggested_reply": suggested_reply,
+            },
+            status=status.HTTP_200_OK,
+        )
