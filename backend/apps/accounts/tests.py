@@ -369,8 +369,9 @@ class AccountAuthenticationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["username"], "customer_one")
-        def test_admin_can_list_agents(self):
-          admin = User.objects.create_user(
+
+    def test_admin_can_list_agents(self):
+        admin = User.objects.create_user(
             username="agent_list_admin",
             email="agentlistadmin@example.com",
             password=self.password,
