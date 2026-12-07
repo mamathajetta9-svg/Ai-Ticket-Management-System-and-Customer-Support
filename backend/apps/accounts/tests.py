@@ -449,3 +449,74 @@ class AccountAuthenticationTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+    def test_agent_cannot_list_all_customers(self):
+        agent = User.objects.create_user(
+            username="restricted_agent",
+            email="restrictedagent@example.com",
+            password=self.password,
+            role=User.Role.AGENT,
+        )
+        self.authenticate_as(agent)
+
+        response = self.client.get("/api/accounts/customers/")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_agent_cannot_change_user_status(self):
+        agent = User.objects.create_user(
+            username="status_restricted_agent",
+            email="statusrestricted@example.com",
+            password=self.password,
+            role=User.Role.AGENT,
+        )
+        self.authenticate_as(agent)
+
+        response = self.client.patch(
+            f"/api/accounts/users/{self.customer.id}/status/",
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_cannot_change_another_admin_status(self):
+        admin = User.objects.create_user(
+            username="protected_admin",
+            email="protectedadmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        another_admin = User.objects.create_user(
+            username="another_admin",
+            email="anotheradmin@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        self.authenticate_as(admin)
+
+        response = self.client.patch(
+            f"/api/accounts/users/{another_admin.id}/status/",
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        another_admin.refresh_from_db()
+        self.assertTrue(another_admin.is_active)
+
+    def test_inactive_user_cannot_use_existing_access_token(self):
+        access_token = str(AccessToken.for_user(self.customer))
+
+        self.customer.is_active = False
+        self.customer.save(update_fields=["is_active"])
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {access_token}"
+        )
+
+        response = self.client.get("/api/accounts/profile/")
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
