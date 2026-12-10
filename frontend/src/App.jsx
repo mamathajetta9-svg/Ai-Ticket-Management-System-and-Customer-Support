@@ -13,6 +13,7 @@ import Notifications from './pages/Notifications'
 import Feedback from './pages/Feedback'
 import CustomerManagement from './pages/CustomerManagement'
 import AgentManagement from './pages/AgentManagement'
+import AdminFeedback from './pages/AdminFeedback'
 
 // Protect pages based on user login and role
 function ProtectedRoute({ allowedRole, children }) {
@@ -146,6 +147,15 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* Admin Feedback & Ratings */}
+<Route
+  path="/admin/feedback"
+  element={
+    <ProtectedRoute allowedRole="ADMIN">
+      <AdminFeedback />
+    </ProtectedRoute>
+  }
+/>
 
         {/* Invalid URLs */}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -26,6 +26,13 @@ class TicketFeedbackSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    def validate_ticket(self, value):
+        if TicketFeedback.objects.filter(ticket=value).exists():
+            raise serializers.ValidationError(
+                "Feedback has already been submitted for this ticket."
+            )
+        return value
+
     def validate_rating(self, value):
         if value < 1 or value > 5:
             raise serializers.ValidationError(

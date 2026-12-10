@@ -3,8 +3,17 @@ import { useEffect, useState } from 'react'
 import {
   getTicketMessages,
   sendTicketMessage,
+  getTicketAttachments,
+  uploadTicketAttachment,
 } from '../services/ticketService'
 import { generateSuggestedReply } from '../services/aiService'
+
+function formatMessageContent(content) {
+  return String(content || '')
+    .replace(/^:::writing(?:\{[^}]*\})?\s*/i, '')
+    .replace(/\s*:::\s*$/, '')
+    .trim()
+}
 
 function TicketConversation({ ticketNumber }) {
   const [messages, setMessages] = useState([])
@@ -15,6 +24,12 @@ function TicketConversation({ ticketNumber }) {
 
   const [generatingReply, setGeneratingReply] = useState(false)
   const [suggestedReply, setSuggestedReply] = useState('')
+
+  const [attachments, setAttachments] = useState([])
+  const [selectedFile, setSelectedFile] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [attachmentError, setAttachmentError] = useState('')
+  const [attachmentMessage, setAttachmentMessage] = useState('')
 
   const user = JSON.parse(localStorage.getItem('user') || 'null')
   const isAgent = user?.role === 'AGENT'
@@ -31,11 +46,27 @@ function TicketConversation({ ticketNumber }) {
     }
   }
 
+  async function loadAttachments() {
+    try {
+      setAttachmentError('')
+      const data = await getTicketAttachments(ticketNumber)
+      setAttachments(Array.isArray(data) ? data : data.results || [])
+    } catch (err) {
+      setAttachmentError(err.message || 'Unable to load attachments.')
+    }
+  }
+
   useEffect(() => {
     setLoading(true)
     setMessages([])
     setSuggestedReply('')
+    setAttachments([])
+    setSelectedFile(null)
+    setAttachmentError('')
+    setAttachmentMessage('')
+
     loadMessages()
+    loadAttachments()
   }, [ticketNumber])
 
   async function handleSendMessage(event) {
@@ -71,9 +102,7 @@ function TicketConversation({ ticketNumber }) {
       setSuggestedReply('')
 
       const data = await generateSuggestedReply(ticketNumber)
-
       setSuggestedReply(data.suggested_reply || '')
-
     } catch (err) {
       setError(err.message || 'Unable to generate suggested reply.')
     } finally {
@@ -85,6 +114,60 @@ function TicketConversation({ ticketNumber }) {
     setMessage(suggestedReply)
     setSuggestedReply('')
     setError('')
+  }
+
+  function handleFileSelection(event) {
+    const file = event.target.files?.[0]
+
+    setAttachmentError('')
+    setAttachmentMessage('')
+    setSelectedFile(null)
+
+    if (!file) return
+
+    const allowedExtensions = ['jpg', 'jpeg', 'png', 'pdf']
+    const extension = file.name.split('.').pop().toLowerCase()
+
+    if (!allowedExtensions.includes(extension)) {
+      setAttachmentError('Only JPG, JPEG, PNG, and PDF files are allowed.')
+      event.target.value = ''
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setAttachmentError('File size cannot exceed 5 MB.')
+      event.target.value = ''
+      return
+    }
+
+    setSelectedFile(file)
+  }
+
+  async function handleUploadAttachment(event) {
+    event.preventDefault()
+
+    if (!selectedFile) {
+      setAttachmentError('Please select a file first.')
+      return
+    }
+
+    try {
+      setUploading(true)
+      setAttachmentError('')
+      setAttachmentMessage('')
+
+      await uploadTicketAttachment(ticketNumber, selectedFile)
+
+      setSelectedFile(null)
+      event.target.reset()
+
+      setAttachmentMessage('Attachment uploaded successfully.')
+      await loadAttachments()
+    } catch (err) {
+      setAttachmentError(err.message || 'Unable to upload attachment.')
+    } finally {
+      setUploading(false)
+    }
   }
 
   if (loading) {
@@ -130,8 +213,8 @@ function TicketConversation({ ticketNumber }) {
                     {item.sender_username}
                   </p>
 
-                  <p className="break-words text-sm">
-                    {item.message}
+                  <p className="break-words text-sm whitespace-pre-wrap">
+                    {formatMessageContent(item.message)}
                   </p>
 
                   <p
@@ -153,6 +236,94 @@ function TicketConversation({ ticketNumber }) {
           {error}
         </p>
       )}
+
+      {/* Ticket attachments */}
+      <div className="border-t border-gray-200 p-4">
+        <h3 className="font-semibold text-gray-800">
+          Ticket Attachments
+        </h3>
+
+        <p className="mt-1 text-sm text-gray-500">
+          Upload or view files related to this ticket.
+          JPG, JPEG, PNG and PDF files up to 5 MB are supported.
+        </p>
+
+        {attachmentError && (
+          <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+            {attachmentError}
+          </p>
+        )}
+
+        {attachmentMessage && (
+          <p className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+            {attachmentMessage}
+          </p>
+        )}
+
+        <form onSubmit={handleUploadAttachment} className="mt-4 space-y-3">
+          <input
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            onChange={handleFileSelection}
+            className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+          />
+
+          {selectedFile && (
+            <p className="text-sm text-gray-600">
+              Selected: {selectedFile.name}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={uploading || !selectedFile}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {uploading ? 'Uploading...' : 'Upload Attachment'}
+          </button>
+        </form>
+
+        <div className="mt-5">
+          <h4 className="text-sm font-semibold text-gray-700">
+            Uploaded Files
+          </h4>
+
+          {attachments.length === 0 ? (
+            <p className="mt-2 text-sm text-gray-500">
+              No attachments uploaded yet.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {attachments.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3"
+                >
+                  <div>
+                    <p className="break-all text-sm font-medium text-gray-800">
+                      {item.original_filename || 'Attachment'}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Uploaded: {new Date(item.uploaded_at).toLocaleString()}
+                    </p>
+                  </div>
+
+                  {item.file && (
+                    <a
+                      href={item.file}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-medium text-blue-600 hover:underline"
+                    >
+                      View / Download
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
 
       {isAgent && (
         <div className="border-t border-gray-200 p-4">
@@ -184,9 +355,7 @@ function TicketConversation({ ticketNumber }) {
 
               <textarea
                 value={suggestedReply}
-                onChange={(event) =>
-                  setSuggestedReply(event.target.value)
-                }
+                onChange={(event) => setSuggestedReply(event.target.value)}
                 rows={6}
                 className="mt-2 w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-800 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
               />

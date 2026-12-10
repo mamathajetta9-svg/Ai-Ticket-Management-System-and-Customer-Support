@@ -19,26 +19,49 @@ function Feedback() {
       try {
         const token = localStorage.getItem('accessToken')
 
-        const response = await fetch(
-          'http://127.0.0.1:8000/api/tickets/',
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          }
-        )
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.detail || 'Unable to load tickets.')
+        const headers = {
+          Authorization: `Bearer ${token}`,
         }
 
-        const resolvedTickets = (Array.isArray(data) ? data : data.results || [])
-          .filter((item) => item.status === 'RESOLVED')
+        const [ticketResponse, feedbackResponse] = await Promise.all([
+          fetch('http://127.0.0.1:8000/api/tickets/', { headers }),
+          fetch('http://127.0.0.1:8000/api/feedback/', { headers }),
+        ])
 
-        setTickets(resolvedTickets)
+        const ticketData = await ticketResponse.json()
+        const feedbackData = await feedbackResponse.json()
+
+        if (!ticketResponse.ok) {
+          throw new Error(
+            ticketData.detail || 'Unable to load tickets.'
+          )
+        }
+
+        if (!feedbackResponse.ok) {
+          throw new Error(
+            feedbackData.detail || 'Unable to load existing feedback.'
+          )
+        }
+
+        const allTickets = Array.isArray(ticketData)
+          ? ticketData
+          : ticketData.results || []
+
+        const existingFeedback = Array.isArray(feedbackData)
+          ? feedbackData
+          : feedbackData.results || []
+
+        const submittedTicketIds = new Set(
+          existingFeedback.map((item) => Number(item.ticket))
+        )
+
+        const availableTickets = allTickets.filter(
+          (item) =>
+            item.status === 'RESOLVED' &&
+            !submittedTicketIds.has(Number(item.id))
+        )
+
+        setTickets(availableTickets)
       } catch (err) {
         setError(err.message)
       } finally {
@@ -85,7 +108,16 @@ function Feedback() {
         }
       )
 
-      const data = await response.json()
+      const responseText = await response.text()
+      let data
+
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        throw new Error(
+          'The server returned an unexpected response. Please check the backend.'
+        )
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -98,6 +130,11 @@ function Feedback() {
       }
 
       setMessage('Thank you! Your feedback was submitted successfully.')
+
+      setTickets((previous) =>
+        previous.filter((item) => Number(item.id) !== Number(ticket))
+      )
+
       setTicket('')
       setRating('5')
       setComment('')
@@ -131,16 +168,20 @@ function Feedback() {
         <div className="rounded-xl bg-white p-6 shadow-sm">
 
           {loading && (
-            <p className="text-slate-600">Loading resolved tickets...</p>
+            <p className="text-slate-600">
+              Loading resolved tickets...
+            </p>
           )}
 
           {!loading && tickets.length === 0 && (
             <div className="rounded-lg bg-slate-50 p-5 text-center">
               <h2 className="font-semibold text-slate-800">
-                No Resolved Tickets
+                No Tickets Available for Feedback
               </h2>
               <p className="mt-2 text-slate-500">
-                You can submit feedback after one of your tickets is resolved.
+                You can submit feedback once a ticket is resolved.
+                Tickets with previously submitted feedback cannot be
+                submitted again.
               </p>
             </div>
           )}
@@ -158,6 +199,7 @@ function Feedback() {
                 className="mb-6 w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:border-blue-500"
               >
                 <option value="">Choose a ticket</option>
+
                 {tickets.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.ticket_number} - {item.complaint_subject}
@@ -201,7 +243,7 @@ function Feedback() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !ticket}
                 className="mt-5 rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Submit Feedback'}

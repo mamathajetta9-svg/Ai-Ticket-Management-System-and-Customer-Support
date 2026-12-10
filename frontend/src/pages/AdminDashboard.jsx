@@ -94,6 +94,14 @@ function AdminDashboard() {
           >
             Agent Management
           </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/admin/feedback')}
+            className="w-full text-left hover:bg-slate-800 rounded-lg px-4 py-3"
+          >
+            Feedback & Ratings
+          </button>
         </nav>
       </aside>
 
