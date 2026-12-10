@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_ENDPOINTS } from '../services/api'
 
 function AskFAQ() {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ function AskFAQ() {
       const token = localStorage.getItem('accessToken')
 
       const response = await fetch(
-        'http://127.0.0.1:8000/api/faq/ask/',
+        `${API_ENDPOINTS.faq}/ask/`,
         {
           method: 'POST',
           headers: {

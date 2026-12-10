@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_ENDPOINTS } from '../services/api'
 
 function Notifications() {
   const navigate = useNavigate()
@@ -15,7 +16,7 @@ function Notifications() {
         const token = localStorage.getItem('accessToken')
 
         const response = await fetch(
-          'http://127.0.0.1:8000/api/notifications/',
+          `${API_ENDPOINTS.notifications}/`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -46,7 +47,7 @@ function Notifications() {
       const token = localStorage.getItem('accessToken')
 
       const response = await fetch(
-        `http://127.0.0.1:8000/api/notifications/${notificationId}/read/`,
+        `${API_ENDPOINTS.notifications}/${notificationId}/read/`,
         {
           method: 'PATCH',
           headers: {

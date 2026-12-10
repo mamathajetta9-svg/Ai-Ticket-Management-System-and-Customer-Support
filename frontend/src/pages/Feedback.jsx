@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_ENDPOINTS } from '../services/api'
 
 function Feedback() {
   const navigate = useNavigate()
@@ -24,8 +25,8 @@ function Feedback() {
         }
 
         const [ticketResponse, feedbackResponse] = await Promise.all([
-          fetch('http://127.0.0.1:8000/api/tickets/', { headers }),
-          fetch('http://127.0.0.1:8000/api/feedback/', { headers }),
+          fetch(`${API_ENDPOINTS.tickets}/`, { headers }),
+          fetch(`${API_ENDPOINTS.feedback}/`, { headers }),
         ])
 
         const ticketData = await ticketResponse.json()
@@ -93,7 +94,7 @@ function Feedback() {
       const token = localStorage.getItem('accessToken')
 
       const response = await fetch(
-        'http://127.0.0.1:8000/api/feedback/',
+        `${API_ENDPOINTS.feedback}/`,
         {
           method: 'POST',
           headers: {

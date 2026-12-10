@@ -1,6 +1,5 @@
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/tickets'
-const ATTACHMENT_BASE_URL = 'http://127.0.0.1:8000/api/attachments'
+import { API_ENDPOINTS } from './api'
 
 function getHeaders() {
   return {
@@ -31,7 +30,7 @@ async function getResponseData(response) {
 }
 
 export async function getMyTickets() {
-  const response = await fetch(`${API_BASE_URL}/`, {
+  const response = await fetch(`${API_ENDPOINTS.tickets}/`, {
     method: 'GET',
     headers: getHeaders(),
   })
@@ -40,7 +39,7 @@ export async function getMyTickets() {
 }
 
 export async function getComplaints() {
-  const response = await fetch(`${API_BASE_URL}/complaints/`, {
+  const response = await fetch(`${API_ENDPOINTS.tickets}/complaints/`, {
     method: 'GET',
     headers: getHeaders(),
   })
@@ -49,7 +48,7 @@ export async function getComplaints() {
 }
 
 export async function createTicket(complaintId) {
-  const response = await fetch(`${API_BASE_URL}/`, {
+  const response = await fetch(`${API_ENDPOINTS.tickets}/`, {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify({
@@ -57,8 +56,7 @@ export async function createTicket(complaintId) {
     }),
   })
 
-  const data = await getResponseData(response)
-  return data
+  return getResponseData(response)
 }
 
 export async function updateTicketStatus(
@@ -67,7 +65,7 @@ export async function updateTicketStatus(
   resolutionNotes = ''
 ) {
   const response = await fetch(
-    `${API_BASE_URL}/${ticketNumber}/status/`,
+    `${API_ENDPOINTS.tickets}/${ticketNumber}/status/`,
     {
       method: 'PATCH',
       headers: getHeaders(),
@@ -83,7 +81,7 @@ export async function updateTicketStatus(
 
 export async function getTicketMessages(ticketNumber) {
   const response = await fetch(
-    `${API_BASE_URL}/${ticketNumber}/messages/`,
+    `${API_ENDPOINTS.tickets}/${ticketNumber}/messages/`,
     {
       method: 'GET',
       headers: getHeaders(),
@@ -95,7 +93,7 @@ export async function getTicketMessages(ticketNumber) {
 
 export async function sendTicketMessage(ticketNumber, message) {
   const response = await fetch(
-    `${API_BASE_URL}/${ticketNumber}/messages/`,
+    `${API_ENDPOINTS.tickets}/${ticketNumber}/messages/`,
     {
       method: 'POST',
       headers: getHeaders(),
@@ -108,10 +106,9 @@ export async function sendTicketMessage(ticketNumber, message) {
   return getResponseData(response)
 }
 
-// Get attachments belonging to a ticket
 export async function getTicketAttachments(ticketNumber) {
   const response = await fetch(
-    `${ATTACHMENT_BASE_URL}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
+    `${API_ENDPOINTS.attachments}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
     {
       method: 'GET',
       headers: getAuthHeaders(),
@@ -121,13 +118,12 @@ export async function getTicketAttachments(ticketNumber) {
   return getResponseData(response)
 }
 
-// Upload an attachment to a ticket
 export async function uploadTicketAttachment(ticketNumber, file) {
   const formData = new FormData()
   formData.append('file', file)
 
   const response = await fetch(
-    `${ATTACHMENT_BASE_URL}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
+    `${API_ENDPOINTS.attachments}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
     {
       method: 'POST',
       headers: getAuthHeaders(),

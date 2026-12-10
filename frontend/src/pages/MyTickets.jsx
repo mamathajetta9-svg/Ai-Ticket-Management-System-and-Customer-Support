@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_ENDPOINTS } from '../services/api'
 
 function MyTickets() {
   const navigate = useNavigate()
@@ -15,7 +16,7 @@ function MyTickets() {
         const token = localStorage.getItem('accessToken')
 
         const response = await fetch(
-          'http://127.0.0.1:8000/api/tickets/complaints/',
+          `${API_ENDPOINTS.tickets}/complaints/`,
           {
             method: 'GET',
             headers: {

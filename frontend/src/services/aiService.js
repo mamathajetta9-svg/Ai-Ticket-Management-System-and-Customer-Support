@@ -1,5 +1,5 @@
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/ai'
+import { API_ENDPOINTS } from './api'
 
 function getHeaders() {
   return {
@@ -10,7 +10,7 @@ function getHeaders() {
 
 export async function classifyComplaint(complaintId) {
   const response = await fetch(
-    `${API_BASE_URL}/classify/${complaintId}/`,
+    `${API_ENDPOINTS.ai}/classify/${complaintId}/`,
     {
       method: 'POST',
       headers: getHeaders(),
@@ -28,7 +28,7 @@ export async function classifyComplaint(complaintId) {
 
 export async function reviewAIPrediction(predictionId, reviewData) {
   const response = await fetch(
-    `${API_BASE_URL}/predictions/${predictionId}/review/`,
+    `${API_ENDPOINTS.ai}/predictions/${predictionId}/review/`,
     {
       method: 'POST',
       headers: getHeaders(),
@@ -45,10 +45,9 @@ export async function reviewAIPrediction(predictionId, reviewData) {
   return data
 }
 
-
 export async function generateSuggestedReply(ticketNumber) {
   const response = await fetch(
-    `${API_BASE_URL}/suggested-reply/${encodeURIComponent(ticketNumber)}/`,
+    `${API_ENDPOINTS.ai}/suggested-reply/${encodeURIComponent(ticketNumber)}/`,
     {
       method: 'POST',
       headers: getHeaders(),

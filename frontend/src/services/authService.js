@@ -1,8 +1,8 @@
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/accounts'
+import { API_ENDPOINTS } from './api'
 
 export async function loginUser(username, password) {
-  const response = await fetch(`${API_BASE_URL}/login/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/login/`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -25,7 +25,7 @@ export async function loginUser(username, password) {
 }
 
 export async function getMyProfile(accessToken) {
-  const response = await fetch(`${API_BASE_URL}/profile/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/profile/`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${accessToken}`,

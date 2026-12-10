@@ -1,5 +1,5 @@
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/accounts'
+import { API_ENDPOINTS } from './api'
 
 function getHeaders() {
   return {
@@ -9,7 +9,7 @@ function getHeaders() {
 }
 
 export async function getAllCustomers() {
-  const response = await fetch(`${API_BASE_URL}/customers/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/customers/`, {
     method: 'GET',
     headers: getHeaders(),
   })
@@ -24,7 +24,7 @@ export async function getAllCustomers() {
 }
 
 export async function getAllAgents() {
-  const response = await fetch(`${API_BASE_URL}/agents/list/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/agents/list/`, {
     method: 'GET',
     headers: getHeaders(),
   })
@@ -39,11 +39,14 @@ export async function getAllAgents() {
 }
 
 export async function updateUserStatus(userId, isActive) {
-  const response = await fetch(`${API_BASE_URL}/users/${userId}/status/`, {
-    method: 'PATCH',
-    headers: getHeaders(),
-    body: JSON.stringify({ is_active: isActive }),
-  })
+  const response = await fetch(
+    `${API_ENDPOINTS.accounts}/users/${userId}/status/`,
+    {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify({ is_active: isActive }),
+    }
+  )
 
   const data = await response.json()
 
@@ -55,7 +58,7 @@ export async function updateUserStatus(userId, isActive) {
 }
 
 export async function createAgent(username, email, password) {
-  const response = await fetch(`${API_BASE_URL}/agents/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/agents/`, {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify({
@@ -82,7 +85,7 @@ export async function createAgent(username, email, password) {
 }
 
 export async function createCustomer(username, email, password) {
-  const response = await fetch(`${API_BASE_URL}/register/`, {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/register/`, {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify({
