@@ -1,5 +1,6 @@
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api/tickets'
+const ATTACHMENT_BASE_URL = 'http://127.0.0.1:8000/api/attachments'
 
 function getHeaders() {
   return {
@@ -8,19 +9,34 @@ function getHeaders() {
   }
 }
 
+function getAuthHeaders() {
+  return {
+    Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+  }
+}
+
+async function getResponseData(response) {
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail ||
+      data.file?.[0] ||
+      data.message ||
+      'Request failed.'
+    )
+  }
+
+  return data
+}
+
 export async function getMyTickets() {
   const response = await fetch(`${API_BASE_URL}/`, {
     method: 'GET',
     headers: getHeaders(),
   })
 
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(data.detail || 'Unable to load tickets.')
-  }
-
-  return data
+  return getResponseData(response)
 }
 
 export async function getComplaints() {
@@ -29,13 +45,7 @@ export async function getComplaints() {
     headers: getHeaders(),
   })
 
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(data.detail || 'Unable to load complaints.')
-  }
-
-  return data
+  return getResponseData(response)
 }
 
 export async function createTicket(complaintId) {
@@ -47,16 +57,7 @@ export async function createTicket(complaintId) {
     }),
   })
 
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      data.complaint?.[0] ||
-      'Unable to create ticket.'
-    )
-  }
-
+  const data = await getResponseData(response)
   return data
 }
 
@@ -77,20 +78,9 @@ export async function updateTicketStatus(
     }
   )
 
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      data.resolution_notes?.[0] ||
-      'Unable to update ticket status.'
-    )
-  }
-
-  return data
+  return getResponseData(response)
 }
 
-// Get messages for a specific ticket
 export async function getTicketMessages(ticketNumber) {
   const response = await fetch(
     `${API_BASE_URL}/${ticketNumber}/messages/`,
@@ -100,18 +90,9 @@ export async function getTicketMessages(ticketNumber) {
     }
   )
 
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(
-      data.detail || 'Unable to load ticket messages.'
-    )
-  }
-
-  return data
+  return getResponseData(response)
 }
 
-// Send a message in a specific ticket conversation
 export async function sendTicketMessage(ticketNumber, message) {
   const response = await fetch(
     `${API_BASE_URL}/${ticketNumber}/messages/`,
@@ -124,15 +105,35 @@ export async function sendTicketMessage(ticketNumber, message) {
     }
   )
 
-  const data = await response.json()
+  return getResponseData(response)
+}
 
-  if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      data.message?.[0] ||
-      'Unable to send ticket message.'
-    )
-  }
+// Get attachments belonging to a ticket
+export async function getTicketAttachments(ticketNumber) {
+  const response = await fetch(
+    `${ATTACHMENT_BASE_URL}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
+    {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    }
+  )
 
-  return data
+  return getResponseData(response)
+}
+
+// Upload an attachment to a ticket
+export async function uploadTicketAttachment(ticketNumber, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const response = await fetch(
+    `${ATTACHMENT_BASE_URL}/tickets/${encodeURIComponent(ticketNumber)}/attachments/`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: formData,
+    }
+  )
+
+  return getResponseData(response)
 }

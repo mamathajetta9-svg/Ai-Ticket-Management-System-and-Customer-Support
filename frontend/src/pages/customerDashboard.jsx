@@ -30,10 +30,11 @@ function CustomerDashboard() {
   const totalTickets = tickets.length
 
   const openTickets = tickets.filter(
-  (ticket) =>
-    ticket.status === 'OPEN' ||
-    ticket.status === 'IN_PROGRESS'
-).length
+    (ticket) =>
+      ticket.status === 'OPEN' ||
+      ticket.status === 'IN_PROGRESS'
+  ).length
+
   const resolvedTickets = tickets.filter(
     (ticket) => ticket.status === 'RESOLVED'
   ).length
@@ -88,13 +89,21 @@ function CustomerDashboard() {
             Create Ticket
           </button>
 
-         <button
-  type="button"
-  onClick={() => navigate('/customer/faqs')}
-  className="w-full text-left px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg"
->
-  FAQs
-</button>
+          <button
+            type="button"
+            onClick={() => navigate('/customer/faqs')}
+            className="w-full text-left px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg"
+          >
+            FAQs
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/customer/ask-ai')}
+            className="w-full text-left px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg"
+          >
+            AI FAQ Assistant
+          </button>
 
           <button
             type="button"
@@ -103,16 +112,14 @@ function CustomerDashboard() {
           >
             Notifications
           </button>
+
           <button
-  type="button"
-  onClick={() => navigate('/customer/feedback')}
-  className="w-full text-left px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg"
->
-  Feedback & Ratings
-</button>
-
-
-
+            type="button"
+            onClick={() => navigate('/customer/feedback')}
+            className="w-full text-left px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg"
+          >
+            Feedback & Ratings
+          </button>
         </nav>
       </aside>
 
