@@ -133,7 +133,7 @@ class CustomTokenRefreshView(TokenRefreshView):
     serializer_class = SecureTokenRefreshSerializer
 
 
-class MyProfileView(generics.RetrieveAPIView):
+class MyProfileView(generics.RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
     permission_classes = [IsAuthenticated]
 

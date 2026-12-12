@@ -7,18 +7,33 @@ export async function loginUser(username, password) {
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      username,
-      password,
-    }),
+    body: JSON.stringify({ username, password }),
   })
 
   const data = await response.json()
 
   if (!response.ok) {
     throw new Error(
-      data.detail || data.non_field_errors?.[0] || 'Login failed'
+      data.detail || data.non_field_errors?.[0] || 'Login failed',
     )
+  }
+
+  return data
+}
+
+export async function googleLogin(idToken) {
+  const response = await fetch(`${API_ENDPOINTS.accounts}/google/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ id_token: idToken }),
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Google sign-in failed')
   }
 
   return data

@@ -96,11 +96,40 @@ class SecureTokenRefreshSerializer(TokenRefreshSerializer):
         return super().validate(attrs)
 
 
+
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "username", "email", "role", "is_active", "date_joined"]
-        read_only_fields = fields
+        read_only_fields = ["id", "role", "is_active", "date_joined"]
+
+    def validate_username(self, value):
+        existing_users = User.objects.filter(username__iexact=value)
+
+        if self.instance:
+            existing_users = existing_users.exclude(pk=self.instance.pk)
+
+        if existing_users.exists():
+            raise serializers.ValidationError(
+                "This username is already taken."
+            )
+
+        return value
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        existing_users = User.objects.filter(email__iexact=value)
+
+        if self.instance:
+            existing_users = existing_users.exclude(pk=self.instance.pk)
+
+        if existing_users.exists():
+            raise serializers.ValidationError(
+                "This email address is already registered."
+            )
+
+        return value
+
 
 
 class AgentCreateSerializer(serializers.ModelSerializer):
